@@ -31,6 +31,20 @@
     "2026-12-29"
    ],
    "created": 1798582421369
+  },
+  {
+   "id": "my99lmg4koxxe4",
+   "name": "圣诞套餐",
+   "cat": [
+    "蔬菜",
+    "肉类"
+   ],
+   "img": "data/img/my99lmfk5thnxp.webp",
+   "fav": false,
+   "dates": [
+    "2026-12-29"
+   ],
+   "created": 1798582530532
   }
  ],
  "cats": [],
@@ -46,6 +60,7 @@
   "my99k0xgovcrlj",
   "my99k0xkilbpm9",
   "my99k7comi6nxs",
-  "my99k99xdk3r5n"
+  "my99k99xdk3r5n",
+  "my99lmg4wumuwq"
  ]
 }
