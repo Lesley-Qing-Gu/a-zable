@@ -4,8 +4,8 @@
    "id": "my99hkmkacd0ri",
    "name": "圣诞套餐",
    "cat": [
-    "肉类",
-    "蔬菜"
+    "蔬菜",
+    "肉类"
    ],
    "img": "data/img/my99hklup1ozhv-b.jpg",
    "parts": [
@@ -66,6 +66,8 @@
   "my99lmg4wumuwq",
   "my99m9q8n2uf80",
   "my99rnrti0g7d0",
-  "my99roa3iwqzjz"
+  "my99roa3iwqzjz",
+  "my99rpn6k12ipq",
+  "my99rqa9lxj9m1"
  ]
 }
