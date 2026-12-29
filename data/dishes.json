@@ -7,7 +7,10 @@
     "蔬菜",
     "肉类",
     "汤",
-    "早餐"
+    "早餐",
+    "家宴",
+    "甜点",
+    "主食"
    ],
    "img": "data/img/my99hklup1ozhv-b.jpg",
    "parts": [
@@ -72,6 +75,9 @@
   "my99rpn6k12ipq",
   "my99rqa9lxj9m1",
   "my99rr8kioozqi",
-  "my99rrl0k2kewa"
+  "my99rrl0k2kewa",
+  "my99rs62opfb7f",
+  "my99rsj0mlwfyy",
+  "my99rt16ehvp8p"
  ]
 }
