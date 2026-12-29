@@ -2,7 +2,7 @@
  "dishes": [
   {
    "id": "my99hkmkacd0ri",
-   "name": "12月29日饭盒",
+   "name": "圣诞套餐",
    "cat": [
     "肉类",
     "蔬菜"
@@ -24,6 +24,7 @@
  "applied": [
   "my99hkmkx33lhs",
   "my99hq979gd1zw",
-  "my99hs5q738p5h"
+  "my99hs5q738p5h",
+  "my99i7tu9q1l66"
  ]
 }
