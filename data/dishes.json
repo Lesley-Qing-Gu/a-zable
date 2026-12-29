@@ -5,7 +5,9 @@
    "name": "圣诞套餐",
    "cat": [
     "蔬菜",
-    "肉类"
+    "肉类",
+    "汤",
+    "早餐"
    ],
    "img": "data/img/my99hklup1ozhv-b.jpg",
    "parts": [
@@ -68,6 +70,8 @@
   "my99rnrti0g7d0",
   "my99roa3iwqzjz",
   "my99rpn6k12ipq",
-  "my99rqa9lxj9m1"
+  "my99rqa9lxj9m1",
+  "my99rr8kioozqi",
+  "my99rrl0k2kewa"
  ]
 }
