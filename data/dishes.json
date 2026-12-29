@@ -1,5 +1,27 @@
 {
- "dishes": [],
+ "dishes": [
+  {
+   "id": "my99hkmkacd0ri",
+   "name": "12月29日饭盒",
+   "cat": [
+    "肉类",
+    "蔬菜"
+   ],
+   "img": "data/img/my99hklup1ozhv-b.jpg",
+   "parts": [
+    "肉丝炒土豆",
+    "韭菜炒蛋",
+    "炒黄瓜"
+   ],
+   "fav": false,
+   "dates": [
+    "2026-12-29"
+   ],
+   "created": 1798582341548
+  }
+ ],
  "cats": [],
- "applied": []
+ "applied": [
+  "my99hkmkx33lhs"
+ ]
 }
