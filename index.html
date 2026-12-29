@@ -304,6 +304,9 @@ const last=d=>(d.dates||[]).reduce((a,b)=>b>a?b:a,'');
 const cnt=d=>(d.dates||[]).length;
 const same=(d,p)=>JSON.stringify([0,1,2].map(i=>d.parts?.[i]||''))===JSON.stringify(p.map(x=>x.trim()));
 const byName=n=>dishes.find(d=>d.name.trim().toLowerCase()===n.trim().toLowerCase());
+const tagsOf=d=>Array.isArray(d.cat)?d.cat:d.cat?[d.cat]:[];
+const has=(d,c)=>tagsOf(d).includes(c);
+const tog=(l,c)=>l.includes(c)?l.filter(x=>x!==c):[...l,c];
 const isBox=d=>!!d.parts||/-b\.jpg$/.test(d.img||'');
 const partsOf=d=>(d.parts||[]).filter(Boolean);
 const partIn=(p,k)=>`<div class="pts">${[0,1,2].map(i=>`<input data-${k}="${i}" value="${esc(p?.[i]||'')}" placeholder="菜 ${i+1}" list="names" autocomplete="off" enterkeyhint="${i<2?'next':'done'}" maxlength="16" aria-label="第 ${i+1} 道菜">`).join('')}</div>`;
@@ -330,7 +333,7 @@ function apply(list,o){
   return list;
 }
 const applyCats=(list,o)=>o.t==='cat'?(list.includes(o.name)?list:[...list,o.name]):o.t==='uncat'?list.filter(c=>c!==o.name):list;
-const allCats=()=>[...new Set([...CATS,...cats,...dishes.map(d=>d.cat).filter(Boolean)])];
+const allCats=()=>[...new Set([...CATS,...cats,...dishes.flatMap(tagsOf)])];
 const rebuild=()=>{dishes=ops.reduce(apply,remote);cats=ops.reduce(applyCats,remoteCats);renderAll();lamp()};
 async function push(o){
   if(!token){openKey();throw new Error('先填钥匙')}
@@ -445,17 +448,17 @@ function renderKitchen(){
   if(!dishes.length){el.innerHTML=`<button class="addph" data-act="add" aria-label="记第一道菜"><span class="ph">${I.plus}</span></button>`;return}
   const cs=allCats();
   const ch=[['all','全部 '+dishes.length],['fav',I.h(true)],...cs.map(c=>[c,c])];
-  let list=dishes.filter(d=>S.cat==='all'||(S.cat==='fav'?d.fav:d.cat===S.cat));
+  let list=dishes.filter(d=>S.cat==='all'||(S.cat==='fav'?d.fav:has(d,S.cat)));
   if(S.q.trim())list=list.filter(d=>[d.name,...partsOf(d)].some(n=>n.toLowerCase().includes(S.q.trim().toLowerCase())));
   list.sort((a,b)=>last(b).localeCompare(last(a))||b.created-a.created);
   const chips=ch.map(([k,t])=>`<button class="chip" data-cat="${esc(k)}" aria-pressed="${S.cat===k}" ${k==='fav'?'aria-label="收藏"':''}>${k==='fav'?t:esc(t)}</button>`).join('')+plusCat('k');
   const had=el.querySelector('#q');
   if(!had){el.innerHTML=`<div class="chips scroll" id="kc"></div><label class="search">${I.s}<input id="q" type="search" placeholder="搜索" aria-label="搜索菜名" autocomplete="off"></label><div class="grid" id="grid"></div>`;$('#q').value=S.q}
   if(!$('#kc #nc'))$('#kc').innerHTML=chips;
-  $('#grid').innerHTML=list.length?list.map(card).join(''):'<div class="empty" style="grid-column:1/-1"><span class="ph" style="width:90px">?</span>'+(cats.includes(S.cat)&&!dishes.some(d=>d.cat===S.cat)?`<button class="btn ghost danger" data-act="uncat">${I.trash}删除分类</button>`:'')+'</div>';
+  $('#grid').innerHTML=list.length?list.map(card).join(''):'<div class="empty" style="grid-column:1/-1"><span class="ph" style="width:90px">?</span>'+(cats.includes(S.cat)&&!dishes.some(d=>has(d,S.cat))?`<button class="btn ghost danger" data-act="uncat">${I.trash}删除分类</button>`:'')+'</div>';
 }
 const plusCat=w=>`<button class="chip pc" data-newcat="${w}" aria-label="新增分类">${sz(I.plus,18)}</button>`;
-const pickChips=(attr,cur,w)=>allCats().map(c=>`<button class="chip" ${attr}="${esc(c)}" aria-pressed="${cur===c}">${esc(c)}</button>`).join('')+plusCat(w);
+const pickChips=(attr,cur,w)=>allCats().map(c=>`<button class="chip" ${attr}="${esc(c)}" aria-pressed="${cur.includes(c)}">${esc(c)}</button>`).join('')+plusCat(w);
 function newCat(b){
   if(!token)return openKey();
   const w=b.dataset.newcat,i=document.createElement('input');i.id='nc';i.className='chip';i.maxLength=6;i.placeholder='新分类';i.setAttribute('aria-label','新分类');i.enterKeyHint='done';
@@ -468,8 +471,8 @@ async function addCat(n,w){
   try{
     if(!allCats().includes(n))await push({t:'cat',name:n});
     if(w==='k'){S.cat=n;renderKitchen()}
-    if(w==='a'&&A){A.cat=n;$('#ac').innerHTML=pickChips('data-acat',A.cat,'a')}
-    if(w==='d'&&D)await patch(D.id,{cat:n});
+    if(w==='a'&&A){if(!A.cat.includes(n))A.cat=[...A.cat,n];$('#ac').innerHTML=pickChips('data-acat',A.cat,'a')}
+    if(w==='d'&&D){const d=dishes.find(x=>x.id===D.id);if(d&&!has(d,n))await patch(d.id,{cat:[...tagsOf(d),n]})}
     document.querySelector(`${{k:'#kc',a:'#ac',d:'#dc'}[w]} [aria-pressed=true]`)?.scrollIntoView({inline:'center',block:'nearest'});
   }catch(e){fail(e)}
 }
@@ -500,12 +503,12 @@ function renderDiary(){
   </div>
   <div class="calh"><button class="ib" data-mon="-1" aria-label="上个月">${I.l}</button><b>${y}年${mo}月</b><button class="ib" data-mon="1" aria-label="下个月">${I.r}</button></div>
   <div class="wk">${['一','二','三','四','五','六','日'].map(w=>`<span>${w}</span>`).join('')}</div><div class="days">${cells}</div>
-  ${ds.length?`<div class="dp">${ds.map(d=>`<button class="row" data-id="${esc(d.id)}"><div class="pl">${plate(d)}</div><div><b>${esc(d.name)}</b><small${partsOf(d).length?' class="pn"':''}>${esc(partsOf(d).join('、')||d.cat||'')}</small></div><small class="cnt-b" style="margin-left:auto">×${cnt(d)}</small></button>`).join('')}
+  ${ds.length?`<div class="dp">${ds.map(d=>`<button class="row" data-id="${esc(d.id)}"><div class="pl">${plate(d)}</div><div><b>${esc(d.name)}</b><small${partsOf(d).length?' class="pn"':''}>${esc(partsOf(d).join('、')||tagsOf(d).join('、'))}</small></div><small class="cnt-b" style="margin-left:auto">×${cnt(d)}</small></button>`).join('')}
   <button class="row" data-act="addday" aria-label="记到这一天" style="box-shadow:none;background:none;border:2px dashed var(--edge)"><div class="pl"><span class="ph" style="box-shadow:none;background:none;border:2px dashed var(--ink);color:var(--ink)">${sz(I.plus,20)}</span></div></button></div>`:''}`;
 }
 
 /* ---------- 吃什么 ---------- */
-function pool(){return dishes.filter(d=>S.ecat==='all'||(S.ecat==='fav'?d.fav:d.cat===S.ecat))}
+function pool(){return dishes.filter(d=>S.ecat==='all'||(S.ecat==='fav'?d.fav:has(d,S.ecat)))}
 function roll(){
   const p=pool().filter(d=>d.id!==S.pick);const all=p.length?p:pool();
   if(!all.length){S.pick=null;return}
@@ -530,7 +533,7 @@ function rollBox(){
     if(out[i])continue;
     let c=dishes.filter(d=>!out.includes(d.id));if(!c.length)break;
     const f=c.filter(d=>!old.includes(d.id));if(f.length)c=f;
-    const used=out.map(id=>dishes.find(d=>d.id===id)?.cat).filter(Boolean),g=c.filter(d=>!used.includes(d.cat));if(g.length)c=g; // 尽量不同分类
+    const used=out.flatMap(id=>{const d=dishes.find(d=>d.id===id);return d?tagsOf(d):[]}),g=c.filter(d=>!tagsOf(d).some(t=>used.includes(t)));if(g.length)c=g; // 尽量不同分类
     out[i]=c[Math.floor(Math.random()*c.length)].id;
   }
   setBox(out);dropped='all';renderEat();
@@ -547,7 +550,7 @@ async function eatBox(){
 function openPick(i){slot=i;pcat='all';renderPick();$('#pickr').classList.add('open');$('#pickr').scrollTop=0}
 function closePick(){$('#pickr').classList.remove('open')}
 function renderPick(){
-  const cs=allCats().filter(c=>dishes.some(d=>d.cat===c)),l=dishes.filter(d=>pcat==='all'||d.cat===pcat).sort((a,b)=>last(b).localeCompare(last(a))||b.created-a.created);
+  const cs=allCats().filter(c=>dishes.some(d=>has(d,c))),l=dishes.filter(d=>pcat==='all'||has(d,pcat)).sort((a,b)=>last(b).localeCompare(last(a))||b.created-a.created);
   $('#pickIn').innerHTML=`<div class="sbar"><button class="ib" data-act="pclose" aria-label="关闭">${I.x}</button>${inBox()[slot]?`<button class="btn ghost" data-act="pout">${sz(I.trash,18)}拿出来</button>`:''}</div>
   ${cs.length?`<div class="chips scroll" style="padding:6px 0 16px">${[['all','全部'],...cs.map(c=>[c,c])].map(([k,t])=>`<button class="chip" data-pcat="${esc(k)}" aria-pressed="${pcat===k}">${esc(t)}</button>`).join('')}</div>`:''}
   <div class="grid" style="padding:0"><button class="dish addph" data-act="pnew" aria-label="记一道新菜" style="margin:0;width:100%"><div class="pl"><span class="ph">${I.plus}</span></div></button>${l.map(d=>`<button class="dish" data-put="${esc(d.id)}"><div class="pl">${plate(d)}${BOX.includes(d.id)?`<span class="badge">${sz(I.box,16)}</span>`:''}</div><b>${esc(d.name)}</b></button>`).join('')}</div>`;
@@ -557,7 +560,7 @@ function renderEat(anim){
   if(!dishes.length){el.innerHTML=tray();return}
   if(!S.pick||!dishes.some(d=>d.id===S.pick)||!pool().some(d=>d.id===S.pick))roll();
   const d=dishes.find(x=>x.id===S.pick);
-  const cs=allCats().filter(c=>dishes.some(x=>x.cat===c));
+  const cs=allCats().filter(c=>dishes.some(x=>has(x,c)));
   const old=[...dishes].sort((a,b)=>last(a).localeCompare(last(b))).slice(0,10);
   const top=[...dishes].filter(x=>cnt(x)>1).sort((a,b)=>cnt(b)-cnt(a)).slice(0,10);
   el.innerHTML=tray()+`<div class="chips scroll">${[['all','全部'],['fav',I.h(true)],...cs.map(c=>[c,c])].map(([k,t])=>`<button class="chip" data-ecat="${esc(k)}" aria-pressed="${S.ecat===k}">${k==='fav'?t:esc(t)}</button>`).join('')}</div>
@@ -614,7 +617,7 @@ async function cutout(){
 /* ---------- 记录一道菜 ---------- */
 let A=null;
 function openAdd(o={}){
-  A={parts:['','',''],slot:o.slot,step:o.replace?'pick':'start',date:o.date||today(),replace:o.replace||null,cat:'',name:'',mode:'auto',cover:true,tok:0,circ:{x:.5,y:.5,r:.46},box:{x:.5,y:.5,w:.37,a:0}};
+  A={parts:['','',''],slot:o.slot,step:o.replace?'pick':'start',date:o.date||today(),replace:o.replace||null,cat:[],name:'',mode:'auto',cover:true,tok:0,circ:{x:.5,y:.5,r:.46},box:{x:.5,y:.5,w:.37,a:0}};
   renderAdd();$('#add').classList.add('open');
 }
 function closeAdd(){$('#add').classList.remove('open');A=null}
@@ -756,7 +759,7 @@ async function saveAdd(){
     if(ex){
       const p={dates:[...(ex.dates||[]),A.date].sort()};
       if(img&&(A.cover||!ex.img)){p.img=img;oldAsset(ex.img)}
-      if(A.cat&&A.cat!==ex.cat)p.cat=A.cat;
+      if(A.cat.length&&JSON.stringify(A.cat)!==JSON.stringify(tagsOf(ex)))p.cat=A.cat;
       await patch(ex.id,p);if(A.slot!=null)fill(A.slot,ex.id);toast(`${name} ×${p.dates.length}`);
     }else{
       const id=nid();await put({id,name,cat:A.cat,img,...(bx?{parts}:{}),fav:false,dates:[A.date],created:Date.now()});if(A.slot!=null)fill(A.slot,id);toast('✓ '+name);
@@ -785,7 +788,7 @@ function renderDet(){
   <div class="dh"><button class="pl pbtn" data-act="dphoto" aria-label="${d.img?'改照片':'加照片'}">${plate(d,false)}<span class="badge">×${cnt(d)}</span></button></div>
   <input class="nm" id="dn" value="${esc(d.name)}" aria-label="菜名" enterkeyhint="done">
   ${isBox(d)?partIn(d.parts,'dpart'):''}
-  <div class="chips scroll" id="dc" style="padding:16px 0 0;justify-content:safe center">${pickChips('data-dcat',d.cat,'d')}</div>
+  <div class="chips scroll" id="dc" style="padding:16px 0 0;justify-content:safe center">${pickChips('data-dcat',tagsOf(d),'d')}</div>
   <div class="acts2"><button class="btn" data-act="dagain">${sz(I.plus,18)}今天又做了</button><button class="btn ghost" data-act="dphoto">${d.img?sz(I.pen,18)+'改照片':sz(I.cam,20)+'加照片'}</button></div>
   <div class="dates">${ds.map(t=>`<span class="chip" style="padding:0 4px 0 14px">${dlabel(t)}<button class="ib" data-rmdate="${t}" aria-label="去掉 ${nice(t)}" style="width:34px;height:34px;color:var(--muted)">${sz(I.x,16)}</button></span>`).join('')}</div>`;
   if(f){const v=$('#dn').value;el.innerHTML=body;const n=$('#dn');n.value=v;n.focus()}else el.innerHTML=body;
@@ -832,7 +835,7 @@ document.addEventListener('click',e=>{
   if(a.act==='back'){if(A.replace)return closeAdd();A.step='start';A.base=null;A.cut=null;A.tok++;renderAdd();return}
   if(a.act==='nophoto'){A.step='edit';A.base=null;renderAdd();setTimeout(()=>$('#nm')?.focus(),50);return}
   if(a.mode&&A){A.mode=a.mode;if(a.mode==='auto'&&!A.cut&&!A.run){A.err=null;A.run=true;A.tok++;cutout().catch(cutFail)}renderAdd();return}
-  if(a.acat){A.cat=A.cat===a.acat?'':a.acat;document.querySelectorAll('[data-acat]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.acat===A.cat));return}
+  if(a.acat){A.cat=tog(A.cat,a.acat);document.querySelectorAll('[data-acat]').forEach(b=>b.setAttribute('aria-pressed',has(A,b.dataset.acat)));return}
   if(a.cover){A.cover=a.cover==='1';$('#exh').innerHTML=exHint();return}
   if(a.act==='adj'){A.adj=!A.adj;$('#szs').innerHTML=sliders();return}
   if(a.act==='save')return saveAdd();
@@ -841,7 +844,7 @@ document.addEventListener('click',e=>{
   const d=D&&dishes.find(x=>x.id===D.id);
   if(d){
     if(a.act==='fav')return patch(d.id,{fav:!d.fav}).catch(fail);
-    if(a.dcat)return patch(d.id,{cat:d.cat===a.dcat?'':a.dcat}).catch(fail);
+    if(a.dcat)return patch(d.id,{cat:tog(tagsOf(d),a.dcat)}).catch(fail);
     if(a.act==='dagain')return again(d.id,today());
     if(a.act==='dphoto')return editPhoto(d.id);
     if(a.rmdate){const ds=[...d.dates],i=ds.indexOf(a.rmdate);if(i>=0)ds.splice(i,1);const prev=d.dates;patch(d.id,{dates:ds}).then(()=>toast('−1',()=>patch(d.id,{dates:prev}).catch(fail))).catch(fail);return}
@@ -864,7 +867,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q'){S.q=t.value;renderKitchen();}
-  if(t.id==='nm'){A.name=t.value;const ex=match(A.name),h=$('#exh');h.innerHTML=exHint();if(ex&&!A.cat&&ex.cat){A.cat=ex.cat;document.querySelectorAll('[data-acat]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.acat===A.cat))}checkSave()}
+  if(t.id==='nm'){A.name=t.value;const ex=match(A.name),h=$('#exh');h.innerHTML=exHint();if(ex&&!A.cat.length&&tagsOf(ex).length){A.cat=tagsOf(ex);document.querySelectorAll('[data-acat]').forEach(b=>b.setAttribute('aria-pressed',has(A,b.dataset.acat)))}checkSave()}
   if(t.dataset.part){A.parts[+t.dataset.part]=t.value;$('#exh').innerHTML=exHint()}
   if(t.id==='rb'){A.box.w=t.value/100;clampC();setR('rb',t.value);draw()}
   if(t.id==='ra'){const v=Math.abs(t.value)<4?0:+t.value;A.box.a=v*Math.PI/180;setR('ra',v);draw()}
