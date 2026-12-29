@@ -134,6 +134,11 @@ header h1{margin:0;font:italic 400 35px/1.15 "DM Serif Display",Georgia,serif;co
 .cell b{position:absolute;left:10px;bottom:9px;z-index:1;max-width:calc(100% - 20px);padding:2px 10px;border-radius:99px;background:rgba(18,30,44,.72);font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cell i{font:900 40px/1 "Noto Sans SC",sans-serif;font-style:normal}
 .cell.in img{animation:drop .32s cubic-bezier(.2,.9,.3,1.1)}@keyframes drop{from{translate:0 -24px;opacity:0}}
+.pts{display:grid;grid-template-columns:1.2fr .9fr;gap:7px;padding:9px;margin:14px auto 0;max-width:360px;border-radius:24px;background:linear-gradient(135deg,#f1f4f6,#b3bdc7 28%,#e1e6eb 48%,#98a4b0 74%,#d5dce2);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7),0 8px 16px rgba(12,22,34,.3)}
+.pts input{width:100%;height:52px;border:0;border-radius:16px;background:#33475c;box-shadow:inset 0 4px 8px rgba(12,22,34,.45);color:#fff;text-align:center;font-size:16px;font-weight:700;padding:0 8px}
+.pts input::placeholder{color:#b9c6d3;font-weight:500}.pts input:nth-child(3){grid-column:1/3}.ro .pts input{pointer-events:none}
+.nm::placeholder{color:#c3cfdb;opacity:1}
+.dish .pn,.row .pn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.35;margin-top:2px}
 .bacts{display:flex;gap:10px;justify-content:center;padding:16px 14px 20px}.bacts .btn{min-height:48px}
 .ro [data-act=eatbox]{display:none!important}
 .spin{animation:spin .55s cubic-bezier(.2,.9,.3,1.2)}
@@ -293,7 +298,12 @@ document.addEventListener('error',e=>{
 const imgTag=(d,a='',alt='')=>`<img src="${esc(src(d))}" data-p="${esc(d.img)}"${d.img.endsWith('-r.jpg')?' class="rd"':d.img.endsWith('-b.jpg')?' class="bx"':''} alt="${esc(alt)}"${a}>`;
 const last=d=>(d.dates||[]).reduce((a,b)=>b>a?b:a,'');
 const cnt=d=>(d.dates||[]).length;
+const same=(d,p)=>JSON.stringify([0,1,2].map(i=>d.parts?.[i]||''))===JSON.stringify(p.map(x=>x.trim()));
 const byName=n=>dishes.find(d=>d.name.trim().toLowerCase()===n.trim().toLowerCase());
+const isBox=d=>!!d.parts||/-b\.jpg$/.test(d.img||'');
+const partsOf=d=>(d.parts||[]).filter(Boolean);
+const partIn=(p,k)=>`<div class="pts">${[0,1,2].map(i=>`<input data-${k}="${i}" value="${esc(p?.[i]||'')}" placeholder="菜 ${i+1}" list="names" autocomplete="off" enterkeyhint="${i<2?'next':'done'}" maxlength="16" aria-label="第 ${i+1} 道菜">`).join('')}</div>`;
+const boxName=t=>md(t)+'饭盒';
 const plate=(d,lazy=true)=>d.img?imgTag(d,lazy?' loading="lazy"':'',d.name):`<span class="ph">${esc([...d.name][0]||'?')}</span>`;
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const fail=e=>toast('没存上：'+(e?.message||e));
@@ -432,7 +442,7 @@ function renderKitchen(){
   const cs=allCats();
   const ch=[['all','全部 '+dishes.length],['fav',I.h(true)],...cs.map(c=>[c,c])];
   let list=dishes.filter(d=>S.cat==='all'||(S.cat==='fav'?d.fav:d.cat===S.cat));
-  if(S.q.trim())list=list.filter(d=>d.name.toLowerCase().includes(S.q.trim().toLowerCase()));
+  if(S.q.trim())list=list.filter(d=>[d.name,...partsOf(d)].some(n=>n.toLowerCase().includes(S.q.trim().toLowerCase())));
   list.sort((a,b)=>last(b).localeCompare(last(a))||b.created-a.created);
   const chips=ch.map(([k,t])=>`<button class="chip" data-cat="${esc(k)}" aria-pressed="${S.cat===k}" ${k==='fav'?'aria-label="收藏"':''}>${k==='fav'?t:esc(t)}</button>`).join('')+plusCat('k');
   const had=el.querySelector('#q');
@@ -459,7 +469,7 @@ async function addCat(n,w){
     document.querySelector(`${{k:'#kc',a:'#ac',d:'#dc'}[w]} [aria-pressed=true]`)?.scrollIntoView({inline:'center',block:'nearest'});
   }catch(e){fail(e)}
 }
-const card=d=>`<button class="dish" data-id="${esc(d.id)}"><div class="pl">${plate(d)}${d.fav?`<span class="fav">${I.h(true)}</span>`:''}</div><b>${esc(d.name)}</b><small class="cnt-b">×${cnt(d)}</small></button>`;
+const card=d=>`<button class="dish" data-id="${esc(d.id)}"><div class="pl">${plate(d)}${d.fav?`<span class="fav">${I.h(true)}</span>`:''}</div><b>${esc(d.name)}</b>${partsOf(d).length?`<small class="pn">${esc(partsOf(d).join('、'))}</small>`:''}<small class="cnt-b">×${cnt(d)}</small></button>`;
 
 /* ---------- 日记 ---------- */
 function byDate(){const m={};for(const d of dishes)for(const t of d.dates||[])(m[t]=m[t]||[]).push(d);return m}
@@ -486,7 +496,7 @@ function renderDiary(){
   </div>
   <div class="calh"><button class="ib" data-mon="-1" aria-label="上个月">${I.l}</button><b>${y}年${mo}月</b><button class="ib" data-mon="1" aria-label="下个月">${I.r}</button></div>
   <div class="wk">${['一','二','三','四','五','六','日'].map(w=>`<span>${w}</span>`).join('')}</div><div class="days">${cells}</div>
-  ${ds.length?`<div class="dp">${ds.map(d=>`<button class="row" data-id="${esc(d.id)}"><div class="pl">${plate(d)}</div><div><b>${esc(d.name)}</b><small>${esc(d.cat||'')}</small></div><small class="cnt-b" style="margin-left:auto">×${cnt(d)}</small></button>`).join('')}
+  ${ds.length?`<div class="dp">${ds.map(d=>`<button class="row" data-id="${esc(d.id)}"><div class="pl">${plate(d)}</div><div><b>${esc(d.name)}</b><small${partsOf(d).length?' class="pn"':''}>${esc(partsOf(d).join('、')||d.cat||'')}</small></div><small class="cnt-b" style="margin-left:auto">×${cnt(d)}</small></button>`).join('')}
   <button class="row" data-act="addday" aria-label="记到这一天" style="box-shadow:none;background:none;border:2px dashed var(--edge)"><div class="pl"><span class="ph" style="box-shadow:none;background:none;border:2px dashed var(--ink);color:var(--ink)">${sz(I.plus,20)}</span></div></button></div>`:''}`;
 }
 
@@ -560,7 +570,7 @@ function renderAll(){
   datalist();
   if($('#det').classList.contains('open'))renderDet();
 }
-function datalist(){let dl=$('#names');if(!dl){dl=document.createElement('datalist');dl.id='names';document.body.append(dl)}dl.innerHTML=dishes.map(d=>`<option value="${esc(d.name)}">`).join('')}
+function datalist(){let dl=$('#names');if(!dl){dl=document.createElement('datalist');dl.id='names';document.body.append(dl)}dl.innerHTML=[...new Set(dishes.flatMap(d=>[...(isBox(d)?[]:[d.name]),...partsOf(d)]))].map(n=>`<option value="${esc(n)}">`).join('')}
 
 /* ---------- 抠图 ---------- */
 const bg={w:null,p:new Map(),n:0,broken:false,
@@ -600,7 +610,7 @@ async function cutout(){
 /* ---------- 记录一道菜 ---------- */
 let A=null;
 function openAdd(o={}){
-  A={slot:o.slot,step:o.replace?'pick':'start',date:o.date||today(),replace:o.replace||null,cat:'',name:'',mode:'auto',cover:true,tok:0,circ:{x:.5,y:.5,r:.46},box:{x:.5,y:.5,w:.37,a:0}};
+  A={parts:['','',''],slot:o.slot,step:o.replace?'pick':'start',date:o.date||today(),replace:o.replace||null,cat:'',name:'',mode:'auto',cover:true,tok:0,circ:{x:.5,y:.5,r:.46},box:{x:.5,y:.5,w:.37,a:0}};
   renderAdd();$('#add').classList.add('open');
 }
 function closeAdd(){$('#add').classList.remove('open');A=null}
@@ -618,7 +628,8 @@ function renderAdd(){
   ${A.base?`<div class="stage" id="stage"><canvas id="pv"></canvas><div class="ov" id="ov"></div></div>
   <div class="seg" role="group">${[['circle','圆盘'],['auto','抠图'],['box','饭盒']].map(([k,t])=>`<button data-mode="${k}" aria-pressed="${A.mode===k}">${t}</button>`).join('')}</div>
   <div id="szs">${sliders()}</div>`:''}
-  ${A.replace?'':`<input class="nm" id="nm" list="names" autocomplete="off" enterkeyhint="done" value="${esc(A.name)}" placeholder="菜名" aria-label="菜名" style="margin-top:14px;border-bottom-color:var(--edge)">
+  ${A.replace?'':`<input class="nm" id="nm" list="names" autocomplete="off" enterkeyhint="done" value="${esc(A.name)}" placeholder="${A.base&&A.mode==='box'?boxName(A.date):'菜名'}" aria-label="${A.base&&A.mode==='box'?'饭盒的名字':'菜名'}" style="margin-top:14px;border-bottom-color:var(--edge)">
+  ${A.base&&A.mode==='box'?partIn(A.parts,'part'):''}
   <div id="exh">${exHint()}</div>
   <div class="chips scroll" id="ac" style="padding:12px 0 0;justify-content:safe center">${pickChips('data-acat',A.cat,'a')}</div>`}
   <button class="btn save" data-act="save" id="sv"></button>`;
@@ -638,13 +649,14 @@ const setR=(id,v)=>{const r=$('#'+id);if(!r)return;r.value=v;r.style.setProperty
 const BH=1.25,BR=.15;
 function boxPath(x,X,Y,W,H){const r=W*BR;x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+H,r);x.arcTo(X+W,Y+H,X,Y+H,r);x.arcTo(X,Y+H,X,Y,r);x.arcTo(X,Y,X+W,Y,r);x.closePath()}
 const dlabel=t=>{const n=daysAgo(t);return n===0?'今天':n===1?'昨天':t.slice(0,4)===today().slice(0,4)?md(t):t.slice(0,4)+'年'+md(t)};
+const match=n=>A.base&&A.mode==='box'?dishes.find(d=>d.name.trim()===n.trim()&&isBox(d)&&same(d,A.parts)):dishes.find(d=>!isBox(d)&&d.name.trim().toLowerCase()===n.trim().toLowerCase());
 function exHint(){
-  const ex=!A.replace&&A.name.trim()&&byName(A.name);if(!ex)return '';
+  const ex=!A.replace&&A.name.trim()&&match(A.name);if(!ex)return '';
   const mp=(d,on,k)=>`<button class="cvp" data-cover="${k}" aria-pressed="${on}" aria-label="${k?'用新照片':'保留旧封面'}"><div class="pl">${d}</div></button>`;
   const neu=A.base?`<img src="${A.prev||''}" alt="">`:'';
   return `<div class="exr"><span class="pill" style="background:var(--note)">${I.rep}×${cnt(ex)+1}</span>${A.base&&ex.img?`<span class="cvs">${mp(plate(ex),!A.cover,0)}<span aria-hidden="true">→</span>${mp(neu,A.cover,1)}</span>`:''}</div>`;
 }
-function checkSave(){const b=$('#sv');if(!b)return;const busy=A.base&&A.mode==='auto'&&!A.cut;b.disabled=!!(busy||(!A.replace&&!A.name.trim())||A.saving||!loaded);b.innerHTML=A.saving?'<span class="ph spin" style="width:24px;box-shadow:none;border-width:3px;border-style:dashed"></span>':I.ok+(A.replace?'用这张':'放进厨房')}
+function checkSave(){const b=$('#sv');if(!b)return;const busy=A.base&&A.mode==='auto'&&!A.cut;b.disabled=!!(busy||(!A.replace&&!A.name.trim()&&!(A.base&&A.mode==='box'))||A.saving||!loaded);b.innerHTML=A.saving?'<span class="ph spin" style="width:24px;box-shadow:none;border-width:3px;border-style:dashed"></span>':I.ok+(A.replace?'用这张':'放进厨房')}
 function ovl(){
   const o=$('#ov');if(!o)return;
   if(A.mode==='auto'&&!A.cut&&!A.err){
@@ -735,14 +747,14 @@ async function saveAdd(){
     const img=A.base?await upload(await output(),{circle:'r',box:'b'}[A.mode]):null;
     if(img)await keepOrig(img).catch(()=>{});
     if(A.replace){const d=dishes.find(x=>x.id===A.replace);await patch(A.replace,{img});oldAsset(d?.img);toast('✓');closeAdd();return}
-    const name=A.name.trim(),ex=byName(name);
+    const bx=A.base&&A.mode==='box',name=A.name.trim()||boxName(A.date),ex=match(name),parts=A.parts.map(x=>x.trim());
     if(ex){
       const p={dates:[...(ex.dates||[]),A.date].sort()};
       if(img&&(A.cover||!ex.img)){p.img=img;oldAsset(ex.img)}
       if(A.cat&&A.cat!==ex.cat)p.cat=A.cat;
       await patch(ex.id,p);if(A.slot!=null)fill(A.slot,ex.id);toast(`${name} ×${p.dates.length}`);
     }else{
-      const id=nid();await put({id,name,cat:A.cat,img,fav:false,dates:[A.date],created:Date.now()});if(A.slot!=null)fill(A.slot,id);toast('✓ '+name);
+      const id=nid();await put({id,name,cat:A.cat,img,...(bx?{parts}:{}),fav:false,dates:[A.date],created:Date.now()});if(A.slot!=null)fill(A.slot,id);toast('✓ '+name);
     }
     S.day=A.date;S.month=A.date.slice(0,7);closeAdd();renderAll();
   }catch(e){A&&(A.saving=false,checkSave());fail(e)}
@@ -762,21 +774,23 @@ function renderDet(){
   const d=dishes.find(x=>x.id===D?.id);if(!d){closeDet();return}
   if($('#dc #nc'))return;
   const sx=D.seen?$('#dc')?.scrollLeft:null;
-  const el=$('#detIn'),f=document.activeElement?.id==='dn';
+  const el=$('#detIn'),f=document.activeElement?.id==='dn',fp=document.activeElement?.dataset?.dpart,fv=fp!=null?document.activeElement.value:null;
   const ds=[...(d.dates||[])].sort().reverse();
   const body=`<div class="sbar"><button class="ib" data-act="dclose" aria-label="关闭">${I.x}</button><span style="display:flex;gap:4px">${D.confirm?`<button class="btn red" data-act="yesdel" style="min-height:44px">${I.trash}删除</button>`:`<button class="ib" data-act="askdel" aria-label="删除这道菜" style="color:var(--muted)">${I.trash}</button>`}<button class="ib" data-act="fav" aria-label="收藏" aria-pressed="${!!d.fav}" style="color:var(--red)">${sz(I.h(d.fav),22)}</button></span></div>
   <div class="dh"><button class="pl pbtn" data-act="dphoto" aria-label="${d.img?'改照片':'加照片'}">${plate(d,false)}<span class="badge">×${cnt(d)}</span></button></div>
   <input class="nm" id="dn" value="${esc(d.name)}" aria-label="菜名" enterkeyhint="done">
+  ${isBox(d)?partIn(d.parts,'dpart'):''}
   <div class="chips scroll" id="dc" style="padding:6px 0 0;justify-content:safe center">${pickChips('data-dcat',d.cat,'d')}</div>
   <div class="acts2"><button class="btn" data-act="dagain">${sz(I.plus,18)}今天又做了</button><button class="btn ghost" data-act="dphoto">${d.img?sz(I.pen,18)+'改照片':sz(I.cam,20)+'加照片'}</button></div>
   <div class="dates">${ds.map(t=>`<span class="chip" style="padding:0 4px 0 14px">${dlabel(t)}<button class="ib" data-rmdate="${t}" aria-label="去掉 ${nice(t)}" style="width:34px;height:34px;color:var(--muted)">${sz(I.x,16)}</button></span>`).join('')}</div>`;
   if(f){const v=$('#dn').value;el.innerHTML=body;const n=$('#dn');n.value=v;n.focus()}else el.innerHTML=body;
+  if(fp!=null){const n=el.querySelector(`[data-dpart="${fp}"]`);if(n){n.value=fv;n.focus()}}
   const dc=$('#dc'),on=dc.querySelector('[aria-pressed=true]');if(D.seen)dc.scrollLeft=sx||0;else if(on)dc.scrollLeft=on.offsetLeft-dc.offsetLeft-dc.clientWidth/2+on.offsetWidth/2;D.seen=true;
 }
 async function rename(){
   const d=dishes.find(x=>x.id===D?.id),v=$('#dn')?.value.trim();
   if(!d||!v||v===d.name)return;
-  const o=byName(v);if(o&&o.id!==d.id){toast('「'+v+'」已经有了');$('#dn').value=d.name;return}
+  const o=byName(v);if(o&&o.id!==d.id&&!isBox(d)&&!isBox(o)){toast('「'+v+'」已经有了');$('#dn').value=d.name;return}
   patch(d.id,{name:v}).catch(fail);
 }
 
@@ -837,18 +851,20 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.matches('[data-file]')&&t.files[0])loadFile(t.files[0]);
-  if(t.id==='dt'&&t.value){A.date=t.value;$('#dtl').textContent=dlabel(A.date)}
+  if(t.id==='dt'&&t.value){A.date=t.value;$('#dtl').textContent=dlabel(A.date);if(A.base&&A.mode==='box'&&$('#nm'))$('#nm').placeholder=boxName(A.date)}
+  if(t.dataset.dpart){const d=dishes.find(x=>x.id===D?.id);if(d){const p=[0,1,2].map(i=>d.parts?.[i]||'');p[+t.dataset.dpart]=t.value.trim();patch(d.id,{parts:p}).catch(fail)}}
   if(t.id==='dn')rename();
 });
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q'){S.q=t.value;renderKitchen();}
-  if(t.id==='nm'){A.name=t.value;const ex=byName(A.name),h=$('#exh');h.innerHTML=exHint();if(ex&&!A.cat&&ex.cat){A.cat=ex.cat;document.querySelectorAll('[data-acat]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.acat===A.cat))}checkSave()}
+  if(t.id==='nm'){A.name=t.value;const ex=match(A.name),h=$('#exh');h.innerHTML=exHint();if(ex&&!A.cat&&ex.cat){A.cat=ex.cat;document.querySelectorAll('[data-acat]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.acat===A.cat))}checkSave()}
+  if(t.dataset.part){A.parts[+t.dataset.part]=t.value;$('#exh').innerHTML=exHint()}
   if(t.id==='rb'){A.box.w=t.value/100;clampC();setR('rb',t.value);draw()}
   if(t.id==='ra'){const v=Math.abs(t.value)<4?0:+t.value;A.box.a=v*Math.PI/180;setR('ra',v);draw()}
   if(t.id==='rr'){A.circ.r=t.value/100;clampC();t.style.setProperty('--p',((t.value-15)/35*100).toFixed(1)+'%');draw()}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='dn'||e.target.id==='nm'))e.target.blur();if(e.key==='Escape'){if($('#key').classList.contains('open'))closeKey();else if($('#pickr').classList.contains('open'))closePick();else if(D)closeDet();else if(A)closeAdd()}});
+document.addEventListener('keydown',e=>{const pi=e.target.dataset?.part??e.target.dataset?.dpart;if(e.key==='Enter'&&!e.isComposing&&pi!=null){const n=e.target.parentNode.children[+pi+1];n?n.focus():e.target.blur()}if(e.key==='Enter'&&(e.target.id==='dn'||e.target.id==='nm'))e.target.blur();if(e.key==='Escape'){if($('#key').classList.contains('open'))closeKey();else if($('#pickr').classList.contains('open'))closePick();else if(D)closeDet();else if(A)closeAdd()}});
 // 圆盘和饭盒：一根手指拖动，两根手指缩放；饭盒还能跟着手指转
 const pts=new Map();let grab=null;
 const shp=()=>!A?null:A.mode==='circle'?A.circ:A.mode==='box'?A.box:null;
