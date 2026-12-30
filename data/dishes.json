@@ -17,17 +17,6 @@
     "2026-12-29"
    ],
    "created": 1798582341548
-  },
-  {
-   "id": "my99ja7trmfjae",
-   "name": "三文鱼wasa三明治",
-   "cat": [
-    "主食"
-   ],
-   "img": "data/img/my99ja7d0no9k1-r.jpg",
-   "fav": false,
-   "dates": [],
-   "created": 1798582421369
   }
  ],
  "cats": [
@@ -85,6 +74,7 @@
   "my9h23qhu5qsm4",
   "my9h26isffcngs",
   "my9h4a6c2rt071",
-  "my9h508ykj0nkn"
+  "my9h508ykj0nkn",
+  "my9h52dc39t3g3"
  ]
 }
