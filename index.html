@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,900&family=DM+Serif+Display:ital@0;1&family=Archivo+Black&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,900&family=DM+Serif+Display:ital@0;1&family=Archivo+Black&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* 台面：蓝灰色人造石；白卡片里用深蓝字，台面上用白字 */
 :root{color-scheme:light;--bg:#566a80;--ink:#fff;--fill:#22364c;--muted:#d5dee7;--card:#fff;--edge:#cfd8e1;--on:#22364c;--note:#e3eaf1;--blue:#e3eaf1;--red:#ffa3b3;--yel:#22364c;--sh:rgba(12,22,34,.3);--stk:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 5px 6px rgba(12,22,34,.35))}
@@ -292,7 +292,7 @@ const API=`https://api.github.com/repos/${GH.o}/${GH.r}`,RAW=`https://raw.github
 const ls={get(k){try{return localStorage.getItem(k)||''}catch{return ''}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}}};
 let dishes=[],cats=[],loaded=false,remote=[],remoteCats=[],ops=[],token=ls.get(TK),syncing=false,syncErr='';
 const S={tab:'kitchen',cat:'all',q:'',month:today().slice(0,7),day:today(),ecat:'all',pick:null};
-const blobs=new Map();
+const blobs=new Map(),mem=new Map();
 const src=d=>!d.img?'':blobs.get(d.img)||d.img;
 // 一处取不到就换下一处：本机预览 → 网站 → 仓库原文件 → 过几秒再试
 document.addEventListener('error',e=>{
@@ -318,9 +318,18 @@ const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const fail=e=>toast('没存上：'+(e?.message||e));
 
 // 本机暂存：还没传上去的改动和照片放 IndexedDB，关掉网页也不会丢
-const idb=new Promise((res,rej)=>{const r=indexedDB.open('a-zable',1);r.onupgradeneeded=()=>{r.result.createObjectStore('ops',{keyPath:'k'});r.result.createObjectStore('img');r.result.createObjectStore('kv')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const late=(p,ms,m)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error(m)),ms);p.then(v=>{clearTimeout(t);res(v)},e=>{clearTimeout(t);rej(e)})});
+const idb=new Promise((res,rej)=>{
+  let n=0,ok=false;
+  const open=()=>{ // iPhone 上偶尔第一次打开没有回应，再开一次就好
+    if(ok||n++>4)return;
+    try{const r=indexedDB.open('a-zable',1);r.onupgradeneeded=()=>{r.result.createObjectStore('ops',{keyPath:'k'});r.result.createObjectStore('img');r.result.createObjectStore('kv')};r.onsuccess=()=>{ok=true;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){return rej(e)}
+    setTimeout(open,1500);
+  };
+  open();
+});
 idb.catch(()=>{});
-async function tx(store,mode,fn){const d=await idb;return new Promise((res,rej)=>{const t=d.transaction(store,mode),r=fn(t.objectStore(store));t.oncomplete=()=>res(r?.result);t.onerror=t.onabort=()=>rej(t.error)})}
+const tx=(store,mode,fn)=>late(idb.then(d=>new Promise((res,rej)=>{const t=d.transaction(store,mode),r=fn(t.objectStore(store));t.oncomplete=()=>res(r?.result);t.onerror=t.onabort=()=>rej(t.error)})),6000,'本机存储没有回应');
 
 const pack=async b=>({t:b.type,b:await b.arrayBuffer()}),unpack=v=>!v?null:v instanceof Blob?v:new Blob([v.b],{type:v.t});
 function apply(list,o){
@@ -339,7 +348,7 @@ const allCats=()=>[...new Set([...CATS,...cats,...dishes.flatMap(tagsOf)])];
 const rebuild=()=>{dishes=ops.reduce(apply,remote);cats=ops.reduce(applyCats,remoteCats);renderAll();lamp()};
 async function push(o){
   if(!token){openKey();throw new Error('先填钥匙')}
-  o.k=nid();await tx('ops','readwrite',s=>s.put(o));ops.push(o);ops.sort((a,b)=>a.k<b.k?-1:1);rebuild();flush();
+  o.k=nid();await tx('ops','readwrite',s=>s.put(o)).catch(()=>{});ops.push(o);ops.sort((a,b)=>a.k<b.k?-1:1);rebuild();flush();
 }
 const put=d=>push({t:'put',id:d.id,d});
 function patch(id,p){
@@ -354,7 +363,7 @@ const del=id=>push({t:'del',id});
 async function upload(blob,round){
   if(!token){openKey();throw new Error('先填钥匙')}
   const path=`data/img/${nid()}${round?'-'+round:''}.${{'image/jpeg':'jpg','image/webp':'webp'}[blob.type]||'png'}`;
-  const v=await pack(blob);await tx('img','readwrite',s=>s.put(v,path));blobs.set(path,URL.createObjectURL(blob));
+  const v=await pack(blob);mem.set(path,blob);await tx('img','readwrite',s=>s.put(v,path)).catch(()=>{});blobs.set(path,URL.createObjectURL(blob));
   await push({t:'img',path});return path;
 }
 const assets={delete:path=>{tx('kv','readwrite',s=>s.delete('orig:'+path)).catch(()=>{});return push({t:'rm',path})}};
@@ -363,7 +372,8 @@ navigator.storage?.persist?.().catch(()=>{});
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)});
 class HErr extends Error{constructor(s){super(s===401||s===403||s===404?'钥匙不能用了':'GitHub '+s);this.s=s}}
 async function gh(path,opt={},tk=token){
-  const r=await fetch(API+path,{cache:'no-store',...opt,headers:{Accept:'application/vnd.github+json',...(tk?{Authorization:'Bearer '+tk}:{})},body:opt.body&&JSON.stringify(opt.body)});
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),opt.method?90000:12000);
+  const r=await fetch(API+path,{cache:'no-store',signal:ac.signal,...opt,headers:{Accept:'application/vnd.github+json',...(tk?{Authorization:'Bearer '+tk}:{})},body:opt.body&&JSON.stringify(opt.body)}).finally(()=>clearTimeout(tm));
   if(!r.ok)throw new HErr(r.status);
   return r.status===204?null:r.json();
 }
@@ -380,7 +390,7 @@ async function flush(){
     while(ops.length){
       const batch=[...ops];
       for(const o of batch)if(o.t==='img'){
-        const blob=unpack(await tx('img','readonly',s=>s.get(o.path)));if(!blob)continue;
+        const blob=mem.get(o.path)||unpack(await tx('img','readonly',s=>s.get(o.path)));if(!blob)continue;
         try{await gh('/contents/'+o.path,{method:'PUT',body:{message:'加照片',branch:'main',content:await b64(blob)}})}
         catch(e){if(e.s!==422)throw e} // 422：上次其实已经传到了
       }
@@ -399,24 +409,31 @@ async function flush(){
       for(const o of batch)if(o.t==='rm'&&o.path.startsWith('data/img/')&&!remote.some(d=>d.img===o.path)){
         try{const f=await gh('/contents/'+o.path+'?ref=main');await gh('/contents/'+o.path,{method:'DELETE',body:{message:'删旧照片',branch:'main',sha:f.sha}})}catch(e){if(e.s!==404)throw e}
       }
-      await tx('ops','readwrite',s=>{for(const o of batch)s.delete(o.k)});
-      await tx('img','readwrite',s=>{for(const o of batch)if(o.t==='img')s.delete(o.path)});
+      await tx('ops','readwrite',s=>{for(const o of batch)s.delete(o.k)}).catch(()=>{});
+      await tx('img','readwrite',s=>{for(const o of batch)if(o.t==='img')s.delete(o.path)}).catch(()=>{});for(const o of batch)if(o.t==='img')mem.delete(o.path);
       ops=ops.filter(o=>!batch.includes(o));keep(remote,remoteCats);rebuild();
     }
   }catch(e){syncErr=e instanceof HErr?e.message:'没有网，连上后自动同步'}
   syncing=false;lamp();
 }
+const site=async()=>{const r=await late(fetch(DB,{cache:'no-store'}),12000,'超时');if(!r.ok)throw new Error(r.status);return r.json()};
+let loadErr=false;
+function take(doc){
+  const list=doc.dishes,cs=doc.cats||[];loadErr=false;
+  if(JSON.stringify([list,cs])!==JSON.stringify([remote,remoteCats])||!loaded){keep(list,cs);loaded=true;if(!document.activeElement?.matches('#dn'))rebuild()}
+}
+// 先用网站上那份（快），再换成仓库里最新的
 async function refresh(){
   if(syncing)return;
-  if(ops.length&&token)return flush();
-  try{
-    let doc;
-    try{doc=(await pull()).doc}
-    catch(e){if(token&&e.s===401){syncErr=e.message;lamp()}const r=await fetch(DB,{cache:'no-store'});if(!r.ok)throw e;if(remote.length&&token)return;doc=await r.json()}
-    const list=doc.dishes,cs=doc.cats||[];
-    if(syncing||ops.length)return;
-    if(JSON.stringify([list,cs])!==JSON.stringify([remote,remoteCats])||!loaded){keep(list,cs);loaded=true;if(!document.activeElement?.matches('#dn'))rebuild()}
-  }catch{}
+  if(ops.length&&token&&loaded)return flush();
+  const quick=loaded?null:site().then(d=>{if(!loaded)take(d)},()=>{});
+  try{const d=(await pull()).doc;if(!syncing&&(!ops.length||!loaded))take(d)}
+  catch(e){
+    if(token&&e.s===401){syncErr=e.message;lamp()}
+    if(quick)await quick;else if(!token)await site().then(take,()=>{});
+    if(!loaded){loadErr=true;renderAll()}
+  }
+  if(ops.length&&token&&loaded)flush();
 }
 function lamp(){
   const b=$('#status');document.body.classList.toggle('ro',!token);
@@ -446,7 +463,7 @@ document.addEventListener('submit',async e=>{
 /* ---------- 厨房 ---------- */
 function renderKitchen(){
   const el=$('#v-kitchen');
-  if(!loaded){el.innerHTML='<div class="empty"><span class="ph spin">…</span></div>';return}
+  if(!loaded){el.innerHTML=loadErr?`<div class="empty" style="display:grid;gap:18px;justify-items:center">${sz(I.off,44)}<button class="btn ghost" data-act="reload">${sz(I.shuf,18)}再试一次</button></div>`:'<div class="empty"><span class="ph spin">…</span></div>';return}
   if(!dishes.length){el.innerHTML=`<button class="addph" data-act="add" aria-label="记第一道菜"><span class="ph">${I.plus}</span></button>`;return}
   const cs=allCats();
   const ch=[['all','全部 '+dishes.length],['fav',I.h(true)],...cs.map(c=>[c,c])];
@@ -856,6 +873,7 @@ document.addEventListener('click',e=>{
   }
   if(t.id==='status'){const k=t.dataset.k;if(k==='key'||syncErr==='钥匙不能用了')return openKey();if(k==='off'){toast(syncErr);refresh()}return}
   if(a.act==='kclose')return closeKey();
+  if(a.act==='reload'){loadErr=false;renderAll();return refresh()}
   if(a.act==='today'){S.day=today();S.month=S.day.slice(0,7);renderDiary();return}
   if(a.act==='undo'){const u=$('#toast')._u;$('#toast').classList.remove('on');u&&u();return}
 });
@@ -894,15 +912,19 @@ for(const t of['pointerup','pointercancel'])document.addEventListener(t,e=>{if(p
 addEventListener('resize',()=>A?.base&&draw());
 
 /* ---------- 启动 ---------- */
+rebuild();refresh(); // 先显示，不等本机存储
 (async()=>{
   try{
-    ops=(await tx('ops','readonly',s=>s.getAll()))||[];ops.sort((a,b)=>a.k<b.k?-1:1);
-    for(const o of ops)if(o.t==='img'){const f=unpack(await tx('img','readonly',s=>s.get(o.path)));if(f)blobs.set(o.path,URL.createObjectURL(f))}
-    const c=await tx('kv','readonly',s=>s.get('dishes'));if(c){remote=c;remoteCats=(await tx('kv','readonly',s=>s.get('cats')))||[];loaded=true}
+    const l=(await tx('ops','readonly',s=>s.getAll()))||[];
+    for(const o of l)if(o.t==='img'&&!blobs.has(o.path)){const f=unpack(await tx('img','readonly',s=>s.get(o.path)));if(f)blobs.set(o.path,URL.createObjectURL(f))}
+    ops=[...l.filter(o=>!ops.some(x=>x.k===o.k)),...ops].sort((a,b)=>a.k<b.k?-1:1);
+    if(!loaded){
+      const c=await tx('kv','readonly',s=>s.get('dishes')),cs=await tx('kv','readonly',s=>s.get('cats'));
+      if(c&&!loaded){remote=c;remoteCats=cs||[];loaded=true}
+    }
+    if(ops.length||loaded)rebuild();
+    if(loaded)flush();
   }catch{}
-  rebuild();
-  await refresh();
-  if(!loaded){loaded=true;rebuild()}
 })();
 // 有新版本就自己刷新；正在记菜或打字时先不动
 async function update(){
