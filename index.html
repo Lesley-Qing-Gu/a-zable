@@ -31,6 +31,25 @@ button svg,label svg,.chip svg{display:block;flex:none}
 </style>
 </head>
 <body>
+<script>
+/* 看门的：主程序 6 秒内没跑起来，就说出原因 */
+(function(){
+  var V='12-30a',err='';
+  window.addEventListener('error',function(e){if(e.message&&!err)err=e.message+' @'+(e.lineno||0)});
+  window.addEventListener('unhandledrejection',function(e){if(!err)err=String(e.reason&&e.reason.message||e.reason)});
+  setTimeout(function(){
+    if(window.__ok)return;
+    var d=document.createElement('div');d.id='sos';d.style.cssText='position:fixed;left:24px;right:24px;top:32vh;z-index:99;text-align:center;color:#fff;font:16px/1.6 -apple-system,sans-serif';
+    var b=document.createElement('button');b.textContent='再试一次';b.style.cssText='border:0;border-radius:99px;background:#fff;color:#22364c;font:700 16px/1 -apple-system,sans-serif;padding:16px 28px';
+    b.onclick=function(){location.replace(location.pathname+'?t='+Date.now())};
+    var p=document.createElement('p');p.style.cssText='opacity:.8;font-size:13px;word-break:break-word;margin-top:18px';
+    p.textContent=V+' · '+(err||(document.readyState==='loading'?'网页没下载完':'程序没有启动'));
+    d.appendChild(b);d.appendChild(p);document.body.appendChild(d);
+    var t=setInterval(function(){if(window.__ok){d.remove();clearInterval(t)}},500);
+  },6000);
+})();
+</script>
+
 
 <style>
 .app{max-width:600px;margin:0 auto;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
@@ -248,6 +267,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 <div id="toast" role="status"></div>
 
 <script id="app">
+(()=>{ // 包起来，不和浏览器自己塞进来的脚本撞名字
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -912,7 +932,7 @@ for(const t of['pointerup','pointercancel'])document.addEventListener(t,e=>{if(p
 addEventListener('resize',()=>A?.base&&draw());
 
 /* ---------- 启动 ---------- */
-rebuild();refresh(); // 先显示，不等本机存储
+rebuild();window.__ok=1;refresh(); // 先显示，不等本机存储
 (async()=>{
   try{
     const l=(await tx('ops','readonly',s=>s.getAll()))||[];
@@ -942,6 +962,7 @@ addEventListener('online',refresh);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();update()}});
 setInterval(()=>{if(ops.length)flush()},30000);
 }
+})();
 </script>
 </body>
 </html>
