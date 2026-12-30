@@ -28,17 +28,6 @@
    "fav": false,
    "dates": [],
    "created": 1798582421369
-  },
-  {
-   "id": "my99lmg4koxxe4",
-   "name": "圣诞套餐",
-   "cat": [
-    "便当"
-   ],
-   "img": "data/img/my99lmfk5thnxp.webp",
-   "fav": false,
-   "dates": [],
-   "created": 1798582530532
   }
  ],
  "cats": [
@@ -95,6 +84,7 @@
   "my9h235dqnts1h",
   "my9h23qhu5qsm4",
   "my9h26isffcngs",
-  "my9h4a6c2rt071"
+  "my9h4a6c2rt071",
+  "my9h508ykj0nkn"
  ]
 }
