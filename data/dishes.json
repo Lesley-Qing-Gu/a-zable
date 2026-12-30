@@ -17,6 +17,24 @@
     "2026-12-29"
    ],
    "created": 1798582341548
+  },
+  {
+   "id": "mya2c2xwjh989o",
+   "name": "12月30日饭盒",
+   "cat": [
+    "便当"
+   ],
+   "img": "data/img/mya2c2wus7pe9v-b.jpg",
+   "parts": [
+    "蒜香法棍",
+    "红烧茄子",
+    "罐焖牛肉"
+   ],
+   "fav": false,
+   "dates": [
+    "2026-12-30"
+   ],
+   "created": 1798630794212
   }
  ],
  "cats": [
@@ -79,6 +97,7 @@
   "my9h59a3udnaks",
   "my9h62ks4k00ja",
   "my9hkujpucb77c",
-  "my9hun26gxv5nn"
+  "my9hun26gxv5nn",
+  "mya2c2xw8c4xwx"
  ]
 }
