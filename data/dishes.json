@@ -35,9 +35,7 @@
   {
    "id": "my99lmg4koxxe4",
    "name": "圣诞套餐",
-   "cat": [
-    "便当"
-   ],
+   "cat": [],
    "img": "data/img/my99lmfk5thnxp.webp",
    "fav": false,
    "dates": [
@@ -84,6 +82,7 @@
   "my9gxry2rl6ti1",
   "my9gxslokkdas6",
   "my9gy1ttuw3zcy",
-  "my9gy1un5xnync"
+  "my9gy1un5xnync",
+  "my9gy7v24zr277"
  ]
 }
