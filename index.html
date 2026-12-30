@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,900&family=DM+Serif+Display:ital@0;1&family=Archivo+Black&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,900&family=DM+Serif+Display:ital@0;1&family=Archivo+Black&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@900&display=swap" rel="stylesheet" crossorigin media="print" onload="this.media='all'">
 <style>
 /* 台面：蓝灰色人造石；白卡片里用深蓝字，台面上用白字 */
 :root{color-scheme:light;--bg:#566a80;--ink:#fff;--fill:#22364c;--muted:#d5dee7;--card:#fff;--edge:#cfd8e1;--on:#22364c;--note:#e3eaf1;--blue:#e3eaf1;--red:#ffa3b3;--yel:#22364c;--sh:rgba(12,22,34,.3);--stk:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 5px 6px rgba(12,22,34,.35))}
@@ -34,14 +34,14 @@ button svg,label svg,.chip svg{display:block;flex:none}
 <script>
 /* 看门的：主程序 6 秒内没跑起来，就说出原因 */
 (function(){
-  var V='12-30a',err='';
+  var V='12-30b',err='';
   window.addEventListener('error',function(e){if(e.message&&!err)err=e.message+' @'+(e.lineno||0)});
   window.addEventListener('unhandledrejection',function(e){if(!err)err=String(e.reason&&e.reason.message||e.reason)});
   setTimeout(function(){
     if(window.__ok)return;
     var d=document.createElement('div');d.id='sos';d.style.cssText='position:fixed;left:24px;right:24px;top:32vh;z-index:99;text-align:center;color:#fff;font:16px/1.6 -apple-system,sans-serif';
     var b=document.createElement('button');b.textContent='再试一次';b.style.cssText='border:0;border-radius:99px;background:#fff;color:#22364c;font:700 16px/1 -apple-system,sans-serif;padding:16px 28px';
-    b.onclick=function(){location.replace(location.pathname+'?t='+Date.now())};
+    b.onclick=function(){var go=function(){location.replace(location.pathname+'?t='+Date.now())};if(window.caches)caches.delete('az-shell').then(go,go);else go()};
     var p=document.createElement('p');p.style.cssText='opacity:.8;font-size:13px;word-break:break-word;margin-top:18px';
     p.textContent=V+' · '+(err||(document.readyState==='loading'?'网页没下载完':'程序没有启动'));
     d.appendChild(b);d.appendChild(p);document.body.appendChild(d);
@@ -958,6 +958,16 @@ async function update(){
   }catch{}
 }
 update();
+// 存在手机里，下次网慢也能马上打开；再慢慢把照片也存下
+const SW=navigator.serviceWorker;
+if(SW)SW.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+let warming=false;
+async function warm(){
+  if(!SW||warming)return;warming=true;
+  try{await SW.ready;if(!SW.controller)await late(new Promise(r=>SW.addEventListener('controllerchange',r,{once:true})),5000,'');for(const p of remote.map(d=>d.img).filter(Boolean))if(!blobs.has(p))await fetch(p).then(r=>r.blob()).catch(()=>{})}catch{}
+  warming=false;
+}
+setTimeout(warm,3000);
 addEventListener('online',refresh);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();update()}});
 setInterval(()=>{if(ops.length)flush()},30000);
